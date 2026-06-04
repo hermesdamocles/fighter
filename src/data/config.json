@@ -1,0 +1,8 @@
+{
+  "contractAddress": "0x8b03d176cd20d4a23a2884fe8ebb1532b34f0ba3",
+  "tokenName": "Saperly",
+  "tokenSymbol": "SAPERLY",
+  "chainId": "base",
+  "pairAddress": "0x9185a77f11d481fa486fbd89742895d9383b1901f4938cbe65c6e208f29896ec",
+  "dexUrl": "https://dexscreener.com/base/0x9185a77f11d481fa486fbd89742895d9383b1901f4938cbe65c6e208f29896ec"
+}

@@ -1,0 +1,18 @@
+{
+  "name": "Popcat Clone",
+  "short_name": "Popcat",
+  "description": "An addictive realtime clicker game inspired by Popcat. Click to pop the cat and help your country climb the global leaderboards!",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3b82f6",
+  "orientation": "portrait-primary",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "32x32",
+      "type": "image/x-icon"
+    }
+  ]
+}

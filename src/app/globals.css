@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+:root {
+  --background: #F4EED8; /* Classic Gameboy / NES Warm Cream */
+  --foreground: #2D2219; /* Rich Dark Brown */
+  --accent: #E07A5F;     /* Burnt Terracotta Orange */
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-retro), var(--font-geist-sans), sans-serif;
+  --font-mono: var(--font-retro), var(--font-geist-mono), monospace;
+  --font-retro: var(--font-retro), monospace;
+}
+
+/* Dark Mode: Retro Cyberpunk Terminal / Arcade Cabinet */
+.dark {
+  --background: linear-gradient(to right, #041c0e 50%, #1f050a 50%); /* Split green/red */
+  --foreground: #FAF7EE; /* High contrast retro warm white */
+  --accent: #00D4FF;     /* Neon Cyan */
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-retro), monospace;
+  letter-spacing: 0.05em;
+  image-rendering: pixelated;
+}
+
+/* CRT Screen Scanline Overlay Effect */
+.crt-screen {
+  position: relative;
+}
+
+.crt-screen::after {
+  content: " ";
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), 
+              linear-gradient(90deg, rgba(255, 0, 0, 0.04), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.04));
+  background-size: 100% 3px, 6px 100%;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+/* Retro CRT scanline flicker animation */
+@keyframes crt-flicker {
+  0% { opacity: 0.985; }
+  50% { opacity: 0.995; }
+  100% { opacity: 0.985; }
+}
+
+.crt-screen-flicker {
+  animation: crt-flicker 0.15s infinite;
+}
+
+/* Neon Glow Shadow for Phosphor Terminals (Dark Mode Only) */
+.dark .retro-glow {
+  text-shadow: 0 0 6px rgba(0, 255, 102, 0.75), 0 0 15px rgba(0, 255, 102, 0.35);
+}
+
+.retro-glow-green {
+  text-shadow: 0 0 6px rgba(0, 255, 102, 0.65), 0 0 15px rgba(0, 255, 102, 0.3);
+}
+
+.retro-glow-red {
+  text-shadow: 0 0 6px rgba(255, 51, 102, 0.65), 0 0 15px rgba(255, 51, 102, 0.3);
+}
+
+/* Vintage box shadow styling */
+.retro-box-shadow {
+  box-shadow: 4px 4px 0px 0px currentColor;
+}
+
+.retro-btn-tap:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0px 0px currentColor;
+}
