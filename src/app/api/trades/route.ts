@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import fs from 'fs/promises';
 import path from 'path';
 
@@ -11,7 +11,7 @@ let lastFetchedData: any = null;
 let lastFetchTimestamp = 0;
 const CACHE_TTL_MS = 1500; 
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     // 1. Read config.json
     let config;
@@ -32,14 +32,35 @@ export async function GET() {
 
     const { contractAddress, chainId, pairAddress, tokenName, tokenSymbol, dexUrl } = config;
 
-    if (!contractAddress || contractAddress === '0x0000000000000000000000000000000000000000') {
+    let activeContractAddress = contractAddress;
+    let dynamicTokenName = tokenName;
+    let dynamicTokenSymbol = tokenSymbol;
+    let liveDexUrl = dexUrl;
+    let activePairAddress = pairAddress;
+    let activeChainId = chainId;
+
+    const { searchParams } = new URL(request.url);
+    const caParam = searchParams.get('ca')?.trim();
+    
+    let isOverridden = false;
+    if (caParam && caParam.toLowerCase() !== contractAddress.toLowerCase()) {
+      activeContractAddress = caParam;
+      dynamicTokenName = 'Loading Token...';
+      dynamicTokenSymbol = 'TOKEN';
+      liveDexUrl = `https://dexscreener.com/search?q=${caParam}`;
+      activePairAddress = '';
+      activeChainId = 'ethereum';
+      isOverridden = true;
+    }
+
+    if (!activeContractAddress || activeContractAddress === '0x0000000000000000000000000000000000000000') {
       return NextResponse.json({
         price: 0.0,
         priceChange24h: 0.0,
         trades: [],
-        contractAddress,
-        tokenSymbol,
-        tokenName
+        contractAddress: activeContractAddress,
+        tokenSymbol: dynamicTokenSymbol,
+        tokenName: dynamicTokenName
       }, {
         headers: {
           'Cache-Control': 'no-store, max-age=0, must-revalidate',
@@ -50,7 +71,7 @@ export async function GET() {
     // 2. Return cached response if TTL has not expired and it matches the current contract address
     const now = Date.now();
     if (lastFetchedData && 
-        lastFetchedData.contractAddress === contractAddress && 
+        lastFetchedData.contractAddress.toLowerCase() === activeContractAddress.toLowerCase() && 
         (now - lastFetchTimestamp < CACHE_TTL_MS)) {
       return NextResponse.json(lastFetchedData, {
         headers: {
@@ -61,13 +82,10 @@ export async function GET() {
 
     let currentPrice = 0.0;
     let priceChange24h = 0.0;
-    let liveDexUrl = dexUrl;
-    let activePairAddress = pairAddress;
-    let activeChainId = chainId;
 
     // 3. Fetch current price and ensure we have the pool address from DexScreener
     try {
-      const dexRes = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${contractAddress}`, {
+      const dexRes = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${activeContractAddress}`, {
         cache: 'no-store'
       });
       const dexData = await dexRes.json();
@@ -80,20 +98,34 @@ export async function GET() {
         priceChange24h = parseFloat(primaryPair.priceChange?.h24) || 0.0;
         liveDexUrl = primaryPair.url || liveDexUrl;
 
-        // If pair address or chain changed, update local config (self-healing)
-        if (!activePairAddress || activePairAddress !== primaryPair.pairAddress) {
+        if (isOverridden) {
           activePairAddress = primaryPair.pairAddress;
           activeChainId = primaryPair.chainId;
-          
-          const updatedConfig = {
-            ...config,
-            pairAddress: activePairAddress,
-            chainId: activeChainId,
-            dexUrl: liveDexUrl,
-            tokenName: primaryPair.baseToken?.name || tokenName,
-            tokenSymbol: primaryPair.baseToken?.symbol?.toUpperCase() || tokenSymbol
-          };
-          await fs.writeFile(configPath, JSON.stringify(updatedConfig, null, 2), 'utf8');
+          dynamicTokenName = primaryPair.baseToken?.name || dynamicTokenName;
+          dynamicTokenSymbol = primaryPair.baseToken?.symbol?.toUpperCase() || dynamicTokenSymbol;
+        } else {
+          dynamicTokenName = primaryPair.baseToken?.name || tokenName;
+          dynamicTokenSymbol = primaryPair.baseToken?.symbol?.toUpperCase() || tokenSymbol;
+
+          // If pair address or chain changed, update local config (self-healing)
+          if (!activePairAddress || activePairAddress !== primaryPair.pairAddress) {
+            activePairAddress = primaryPair.pairAddress;
+            activeChainId = primaryPair.chainId;
+            
+            const updatedConfig = {
+              ...config,
+              pairAddress: activePairAddress,
+              chainId: activeChainId,
+              dexUrl: liveDexUrl,
+              tokenName: dynamicTokenName,
+              tokenSymbol: dynamicTokenSymbol
+            };
+            try {
+              await fs.writeFile(configPath, JSON.stringify(updatedConfig, null, 2), 'utf8');
+            } catch (writeErr: any) {
+              console.warn('Failed to save self-healing config (read-only filesystem):', writeErr.message);
+            }
+          }
         }
       }
     } catch (e) {
@@ -139,9 +171,9 @@ export async function GET() {
       price: currentPrice,
       priceChange24h,
       trades: tradesList,
-      contractAddress,
-      tokenSymbol: config.tokenSymbol,
-      tokenName: config.tokenName,
+      contractAddress: activeContractAddress,
+      tokenSymbol: dynamicTokenSymbol,
+      tokenName: dynamicTokenName,
       dexUrl: liveDexUrl
     };
 

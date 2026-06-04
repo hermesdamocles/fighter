@@ -31,7 +31,22 @@ export default function Home() {
   useEffect(() => {
     async function loadStats() {
       try {
-        const res = await fetch('/api/trades');
+        let activeCA = '';
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          const urlCA = params.get('ca')?.trim();
+          if (urlCA) {
+            activeCA = urlCA;
+          } else {
+            const localCA = localStorage.getItem('fight_trade_ca')?.trim();
+            if (localCA) {
+              activeCA = localCA;
+            }
+          }
+        }
+
+        const endpoint = activeCA ? `/api/trades?ca=${activeCA}` : '/api/trades';
+        const res = await fetch(endpoint);
         const data = await res.json();
 
         if (!data.error) {
@@ -77,7 +92,8 @@ export default function Home() {
 
     const pollInterval = setInterval(async () => {
       try {
-        const res = await fetch('/api/trades');
+        const endpoint = contractAddress ? `/api/trades?ca=${contractAddress}` : '/api/trades';
+        const res = await fetch(endpoint);
         const data = await res.json();
 
         if (data.error) return;

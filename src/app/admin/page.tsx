@@ -11,15 +11,21 @@ export default function AdminPage() {
   const [currentTokenInfo, setCurrentTokenInfo] = useState<{ name: string; symbol: string } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [hasLocalOverride, setHasLocalOverride] = useState(false);
 
   // Load current settings on mount
   useEffect(() => {
     async function loadSettings() {
       try {
+        const localCA = typeof window !== 'undefined' ? localStorage.getItem('fight_trade_ca') : null;
+        if (localCA) {
+          setHasLocalOverride(true);
+        }
+
         const res = await fetch('/api/admin');
         const data = await res.json();
         if (!data.error) {
-          setContractAddress(data.contractAddress);
+          setContractAddress(localCA || data.contractAddress);
           setCurrentTokenInfo({ name: data.tokenName, symbol: data.tokenSymbol });
         }
       } catch (err) {
@@ -54,10 +60,23 @@ export default function AdminPage() {
           text: result.error || 'Failed to update settings',
         });
       } else {
-        setStatusMessage({
-          type: 'success',
-          text: `Success! Resolved token: ${result.data.tokenName} (${result.data.tokenSymbol})`,
-        });
+        // Save to local storage for the browser session
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('fight_trade_ca', contractAddress.trim());
+          setHasLocalOverride(true);
+        }
+
+        if (result.isReadOnly) {
+          setStatusMessage({
+            type: 'success',
+            text: `Session Active! Resolved: ${result.data.tokenName} (${result.data.tokenSymbol}). Note: Deployment filesystem is read-only. Update config.json in Git for a permanent change.`,
+          });
+        } else {
+          setStatusMessage({
+            type: 'success',
+            text: `Success! Saved permanently. Resolved: ${result.data.tokenName} (${result.data.tokenSymbol})`,
+          });
+        }
         setCurrentTokenInfo({ name: result.data.tokenName, symbol: result.data.tokenSymbol });
         setPasscode('');
       }
@@ -173,6 +192,23 @@ export default function AdminPage() {
           >
             {isLoading ? 'RESOLVING DEX DETAILS...' : 'COMMIT COIN CONTRACT'}
           </button>
+
+          {/* Reset Override Button */}
+          {hasLocalOverride && (
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof window !== 'undefined') {
+                  localStorage.removeItem('fight_trade_ca');
+                }
+                setHasLocalOverride(false);
+                window.location.reload();
+              }}
+              className="w-full mt-2 py-1.5 bg-transparent text-[#2D2219] dark:text-[#00FF66]/70 text-xs font-bold rounded border-2 border-dashed border-[#2D2219]/35 dark:border-[#00FF66]/30 hover:bg-[#2D2219]/5 dark:hover:bg-[#00FF66]/5 transition-all uppercase"
+            >
+              RESET TO DEPLOYED SERVER DEFAULT
+            </button>
+          )}
         </form>
       </div>
 

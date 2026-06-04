@@ -52,6 +52,9 @@ export async function POST(request: NextRequest) {
     if (cleanAddress !== '0x0000000000000000000000000000000000000000') {
       try {
         const res = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${cleanAddress}`);
+        if (!res.ok) {
+          return NextResponse.json({ error: 'Failed to fetch details from DexScreener. Please try again later.' }, { status: 502 });
+        }
         const data = await res.json();
         
         if (data.pairs && data.pairs.length > 0) {
@@ -67,9 +70,14 @@ export async function POST(request: NextRequest) {
           resolvedChain = pair.chainId || resolvedChain;
           resolvedPair = pair.pairAddress || resolvedPair;
           resolvedDexUrl = pair.url || resolvedDexUrl;
+        } else {
+          return NextResponse.json({
+            error: 'No active trading pools found for this Contract Address on DexScreener.'
+          }, { status: 400 });
         }
       } catch (e) {
         console.error('DexScreener API resolve failed:', e);
+        return NextResponse.json({ error: 'DexScreener API verification failed. Please try again.' }, { status: 500 });
       }
     }
 
@@ -83,12 +91,18 @@ export async function POST(request: NextRequest) {
     };
 
     // 3. Write configuration to local config.json file
-    // Ensure parent folders are created (write_to_file did it, but fs.writeFile is safe)
-    await fs.writeFile(configPath, JSON.stringify(newConfig, null, 2), 'utf8');
+    let isReadOnly = false;
+    try {
+      await fs.writeFile(configPath, JSON.stringify(newConfig, null, 2), 'utf8');
+    } catch (writeError: any) {
+      console.warn('Failed to write configuration (read-only filesystem):', writeError.message);
+      isReadOnly = true;
+    }
 
     return NextResponse.json({
       success: true,
-      data: newConfig
+      data: newConfig,
+      isReadOnly
     });
   } catch (error) {
     console.error('Error updating admin config:', error);
